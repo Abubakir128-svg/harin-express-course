@@ -33,9 +33,9 @@ export const searchProducts = service => async (req, res) => {
 
 export function sendError(error, _req, res, next) {
   if (res.headersSent) return next(error);
-  if (error instanceof InputError) return res.status(400).json({ error: error.message });
+  if (error instanceof InputError) return res.status(error.status).json({ error: error.message });
   if (error.type === 'entity.parse.failed') return res.status(400).json({ error: 'Некорректный JSON' });
   if (error.type === 'entity.too.large') return res.status(413).json({ error: 'Слишком большой запрос' });
-  console.error(error);
+  console.error('Ошибка обработки запроса:', error.name);
   return res.status(500).json({ error: 'Ошибка сервера' });
 }

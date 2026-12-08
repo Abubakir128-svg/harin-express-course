@@ -1,18 +1,20 @@
 import express from 'express';
+import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rateLimit } from './rate-limit.js';
 import { cors } from './cors.js';
 import { crudRouter, searchProducts, sendError } from './controllers/shop.js';
 import { createServices } from './services/shop.js';
+import { openDatabase } from './database.js';
 
 function requireAuthorization(req, res, next) {
   if (!req.get('Authorization')?.trim()) return res.status(401).json({ error: 'Требуется авторизация' });
   next();
 }
 
-export function createApp({ logger = console.log, rateOptions } = {}) {
+export function createApp({ logger = console.log, rateOptions, repositories } = {}) {
   const app = express();
-  const services = createServices();
+  const services = createServices(repositories);
   app.use((req, _res, next) => {
     logger([new Date().toISOString(), req.method, req.url].join(' '));
     next();
@@ -34,5 +36,7 @@ export function createApp({ logger = console.log, rateOptions } = {}) {
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const host = '127.0.0.1';
   const port = Number(process.env.PORT ?? 3000);
-  createApp().listen(port, host, () => console.log(`http://${host}:${port}`));
+  const database = await openDatabase(process.env.SHOP_DB ?? resolve('data', 'shop.sqlite'));
+  const server = createApp({ repositories: database.repositories }).listen(port, host, () => console.log(`http://${host}:${port}`));
+  server.once('close', () => void database.sequelize.close());
 }
