@@ -10,7 +10,7 @@ test('CRUD для товаров, заказов и пользователей �
     ['/orders', { userId: 1, items: [{ productId: 1, quantity: 2 }] }, { status: 'paid' }],
   ];
   for (const [path, payload, changes] of fixtures) {
-    const server = createApp().listen(0, '127.0.0.1');
+    const server = createApp({ logger: () => {} }).listen(0, '127.0.0.1');
     await once(server, 'listening');
     t.after(() => server.close());
     const base = `http://127.0.0.1:${server.address().port}${path}`;

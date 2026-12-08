@@ -4,6 +4,11 @@ import { createCollection, Order, Product, User } from './models.js';
 
 const notFound = res => res.status(404).json({ error: 'Запись не найдена' });
 
+function requireAuthorization(req, res, next) {
+  if (!req.get('Authorization')?.trim()) return res.status(401).json({ error: 'Требуется авторизация' });
+  next();
+}
+
 function registerCrud(router, path, collection) {
   router.get(path || '/', (_req, res) => res.json(collection.list()));
   router.get(`${path}/:id`, (req, res) => {
@@ -22,12 +27,18 @@ function registerCrud(router, path, collection) {
   });
 }
 
-export function createApp() {
+export function createApp({ logger = console.log } = {}) {
   const app = express();
   const products = createCollection(Product);
   const users = express.Router();
+  app.use((req, _res, next) => {
+    logger([new Date().toISOString(), req.method, req.url].join(' '));
+    next();
+  });
   app.use(express.json());
   app.get('/', (_req, res) => res.json({ service: 'Учебный интернет-магазин' }));
+  app.post('/echo', (req, res) => res.json(req.body ?? {}));
+  app.get('/admin', requireAuthorization, (_req, res) => res.json({ access: 'admin' }));
   app.get('/search', (req, res) => {
     const { q } = req.query;
     if (typeof q !== 'string') return res.status(400).json({ error: 'Укажите параметр q' });
