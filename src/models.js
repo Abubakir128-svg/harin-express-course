@@ -5,8 +5,8 @@ export class Product {
 }
 
 export class User {
-  constructor({ id, name, email }) {
-    Object.assign(this, { id, name, email });
+  constructor({ id, name, email, password }) {
+    Object.assign(this, { id, name, email, password });
   }
 }
 
