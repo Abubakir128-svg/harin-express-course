@@ -61,7 +61,12 @@ export async function openDatabase(storage) {
     repositories: {
       products: repository(Product),
       orders: repository(Order),
-      users: repository(User),
+      users: {
+        ...repository(User),
+        async findByEmail(email) {
+          return plain(await User.findOne({ where: { email } }));
+        },
+      },
     },
   };
 }

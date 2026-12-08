@@ -56,6 +56,8 @@ export const userInput = (body, partial) => parse(body, partial, {
   name: value => text(value, 'Имя'), email, password,
 });
 
+export const credentialsInput = body => parse(body, false, { email, password });
+
 function orderItems(value) {
   if (!Array.isArray(value) || !value.length) throw new InputError('Заказ должен содержать позиции');
   return value.map(item => parse(item, false, { productId: id, quantity: id }));

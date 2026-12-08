@@ -1,4 +1,5 @@
 import express from 'express';
+import { randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { rateLimit } from './rate-limit.js';
@@ -6,15 +7,15 @@ import { cors } from './cors.js';
 import { crudRouter, searchProducts, sendError } from './controllers/shop.js';
 import { createServices } from './services/shop.js';
 import { openDatabase } from './database.js';
+import { authHandlers } from './controllers/auth.js';
 
-function requireAuthorization(req, res, next) {
-  if (!req.get('Authorization')?.trim()) return res.status(401).json({ error: 'Требуется авторизация' });
-  next();
-}
-
-export function createApp({ logger = console.log, rateOptions, repositories } = {}) {
+export function createApp({
+  logger = console.log, rateOptions, repositories,
+  jwtSecret = process.env.JWT_SECRET || randomBytes(32),
+} = {}) {
   const app = express();
   const services = createServices(repositories);
+  const auth = authHandlers(services.users, jwtSecret);
   app.use((req, _res, next) => {
     logger([new Date().toISOString(), req.method, req.url].join(' '));
     next();
@@ -24,7 +25,8 @@ export function createApp({ logger = console.log, rateOptions, repositories } = 
   app.use(express.json());
   app.get('/', (_req, res) => res.json({ service: 'Учебный интернет-магазин' }));
   app.post('/echo', (req, res) => res.json(req.body ?? {}));
-  app.get('/admin', requireAuthorization, (_req, res) => res.json({ access: 'admin' }));
+  app.post('/login', auth.login);
+  app.get('/admin', auth.requireUser, (req, res) => res.json({ access: 'admin', user: req.user }));
   app.get('/search', searchProducts(services.products));
   app.use('/products', crudRouter(services.products));
   app.use('/orders', crudRouter(services.orders));

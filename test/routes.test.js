@@ -50,3 +50,20 @@ test('ограничение сбрасывается по времени и COR
   assert.equal(preflight.status, 204);
   assert.match(preflight.headers.get('access-control-allow-methods'), /\bPOST\b/);
 });
+
+test('JWT выдаётся после проверки пароля и даёт доступ к /admin', async t => {
+  const base = await start(t, { rateOptions: { max: 30 } });
+  const user = { name: 'Ирина', email: 'irina@example.com', password: 'study-pass' };
+  assert.equal((await fetch(base + '/users', json(user))).status, 201);
+  assert.equal((await fetch(base + '/login', json({ ...user, password: 'bad-password' }))).status, 401);
+  const login = await fetch(base + '/login', json(user));
+  assert.equal(login.status, 200);
+  const { token } = await login.json();
+  assert.ok(token);
+  const headers = { Authorization: `Bearer ${token}` };
+  const authorized = await fetch(base + '/admin', { headers });
+  assert.equal(authorized.status, 200);
+  assert.equal((await authorized.json()).user.id, 1);
+  assert.equal((await fetch(base + '/users/1', { method: 'DELETE' })).status, 204);
+  assert.equal((await fetch(base + '/admin', { headers })).status, 401);
+});
