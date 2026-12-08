@@ -2,6 +2,7 @@ import express from 'express';
 import { pathToFileURL } from 'node:url';
 import { createCollection, Order, Product, User } from './models.js';
 import { rateLimit } from './rate-limit.js';
+import { cors } from './cors.js';
 
 const notFound = res => res.status(404).json({ error: 'Запись не найдена' });
 
@@ -36,6 +37,7 @@ export function createApp({ logger = console.log, rateOptions } = {}) {
     logger([new Date().toISOString(), req.method, req.url].join(' '));
     next();
   });
+  app.use(cors);
   app.use(rateLimit(rateOptions));
   app.use(express.json());
   app.get('/', (_req, res) => res.json({ service: 'Учебный интернет-магазин' }));
