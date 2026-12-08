@@ -1,6 +1,7 @@
 import express from 'express';
 import { pathToFileURL } from 'node:url';
 import { createCollection, Order, Product, User } from './models.js';
+import { rateLimit } from './rate-limit.js';
 
 const notFound = res => res.status(404).json({ error: 'Запись не найдена' });
 
@@ -27,7 +28,7 @@ function registerCrud(router, path, collection) {
   });
 }
 
-export function createApp({ logger = console.log } = {}) {
+export function createApp({ logger = console.log, rateOptions } = {}) {
   const app = express();
   const products = createCollection(Product);
   const users = express.Router();
@@ -35,6 +36,7 @@ export function createApp({ logger = console.log } = {}) {
     logger([new Date().toISOString(), req.method, req.url].join(' '));
     next();
   });
+  app.use(rateLimit(rateOptions));
   app.use(express.json());
   app.get('/', (_req, res) => res.json({ service: 'Учебный интернет-магазин' }));
   app.post('/echo', (req, res) => res.json(req.body ?? {}));
