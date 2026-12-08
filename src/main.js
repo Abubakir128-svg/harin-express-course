@@ -1,0 +1,39 @@
+import express from 'express';
+import { pathToFileURL } from 'node:url';
+import { createCollection, Order, Product, User } from './models.js';
+
+const notFound = res => res.status(404).json({ error: 'Запись не найдена' });
+
+function registerCrud(router, path, collection) {
+  router.get(path, (_req, res) => res.json(collection.list()));
+  router.get(`${path}/:id`, (req, res) => {
+    const row = collection.find(Number(req.params.id));
+    return row ? res.json(row) : notFound(res);
+  });
+  router.post(path, (req, res) => res.status(201).json(collection.create(req.body ?? {})));
+  const update = (req, res) => {
+    const row = collection.update(Number(req.params.id), req.body ?? {});
+    return row ? res.json(row) : notFound(res);
+  };
+  router.put(`${path}/:id`, update);
+  router.patch(`${path}/:id`, update);
+  router.delete(`${path}/:id`, (req, res) => {
+    return collection.remove(Number(req.params.id)) ? res.status(204).end() : notFound(res);
+  });
+}
+
+export function createApp() {
+  const app = express();
+  app.use(express.json());
+  app.get('/', (_req, res) => res.json({ service: 'Учебный интернет-магазин' }));
+  registerCrud(app, '/products', createCollection(Product));
+  registerCrud(app, '/orders', createCollection(Order));
+  registerCrud(app, '/users', createCollection(User));
+  return app;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const host = '127.0.0.1';
+  const port = Number(process.env.PORT ?? 3000);
+  createApp().listen(port, host, () => console.log(`http://${host}:${port}`));
+}
