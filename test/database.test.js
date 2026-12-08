@@ -7,6 +7,7 @@ import test from 'node:test';
 import { openDatabase } from '../src/database.js';
 import { createApp } from '../src/main.js';
 import { verifyPassword } from '../src/utils/passwords.js';
+import { startCleanup } from '../src/workers/cleanup.js';
 
 const json = body => ({ method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 
@@ -43,4 +44,23 @@ test('SQLite сохраняет записи, пароль хешируется,
     await unlink(storage).catch(error => { if (error.code !== 'ENOENT') throw error; });
     await rmdir(directory);
   }
+});
+
+test('cron очищает только помеченные записи после мягкого удаления', async t => {
+  const database = await openDatabase(':memory:');
+  t.after(() => database.sequelize.close());
+  const repository = database.repositories.products;
+  const deleted = await repository.create({ name: 'Чай', price: 250 });
+  const active = await repository.create({ name: 'Кофе', price: 340 });
+  assert.equal(await repository.remove(deleted.id), true);
+  assert.equal(await repository.remove(deleted.id), false);
+  assert.equal(await repository.find(deleted.id), undefined);
+  assert.equal((await database.sequelize.models.Product.findByPk(deleted.id)).isDeleted, true);
+  const logs = [];
+  const job = startCleanup(() => database.purgeDeleted(), { start: false, logger: line => logs.push(line) });
+  await job.fireOnTick();
+  assert.equal(await database.sequelize.models.Product.findByPk(deleted.id), null);
+  assert.deepEqual(await repository.find(active.id), active);
+  assert.deepEqual(logs, ['Удалено помеченных записей: 1']);
+  assert.equal(await database.purgeDeleted(), 0);
 });
