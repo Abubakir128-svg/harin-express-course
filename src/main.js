@@ -5,12 +5,12 @@ import { createCollection, Order, Product, User } from './models.js';
 const notFound = res => res.status(404).json({ error: 'Запись не найдена' });
 
 function registerCrud(router, path, collection) {
-  router.get(path, (_req, res) => res.json(collection.list()));
+  router.get(path || '/', (_req, res) => res.json(collection.list()));
   router.get(`${path}/:id`, (req, res) => {
     const row = collection.find(Number(req.params.id));
     return row ? res.json(row) : notFound(res);
   });
-  router.post(path, (req, res) => res.status(201).json(collection.create(req.body ?? {})));
+  router.post(path || '/', (req, res) => res.status(201).json(collection.create(req.body ?? {})));
   const update = (req, res) => {
     const row = collection.update(Number(req.params.id), req.body ?? {});
     return row ? res.json(row) : notFound(res);
@@ -24,11 +24,21 @@ function registerCrud(router, path, collection) {
 
 export function createApp() {
   const app = express();
+  const products = createCollection(Product);
+  const users = express.Router();
   app.use(express.json());
   app.get('/', (_req, res) => res.json({ service: 'Учебный интернет-магазин' }));
-  registerCrud(app, '/products', createCollection(Product));
+  app.get('/search', (req, res) => {
+    const { q } = req.query;
+    if (typeof q !== 'string') return res.status(400).json({ error: 'Укажите параметр q' });
+    const query = q.toLowerCase();
+    const results = products.list().filter(product => String(product.name ?? '').toLowerCase().includes(query));
+    return res.json({ q, results });
+  });
+  registerCrud(app, '/products', products);
   registerCrud(app, '/orders', createCollection(Order));
-  registerCrud(app, '/users', createCollection(User));
+  registerCrud(users, '', createCollection(User));
+  app.use('/users', users);
   return app;
 }
 
